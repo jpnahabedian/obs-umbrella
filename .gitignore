@@ -58,6 +58,10 @@ secrets/
 *.key
 *.pem
 
+# Git credentials (stored locally, not in repo)
+.git-credentials
+.gitconfig.local
+
 # Build artifacts
 build/
 dist/
