@@ -1,0 +1,201 @@
+# Production environment overlay
+grafana:
+  replicas: 3
+  resources:
+    requests:
+      cpu: 500m
+      memory: 512Mi
+    limits:
+      cpu: 2
+      memory: 2Gi
+  affinity:
+    podAntiAffinity:
+      preferredDuringSchedulingIgnoredDuringExecution:
+        - weight: 100
+          podAffinityTerm:
+            labelSelector:
+              matchExpressions:
+                - key: app
+                  operator: In
+                  values:
+                    - grafana
+            topologyKey: kubernetes.io/hostname
+  topologySpreadConstraints:
+    - maxSkew: 1
+      topologyKey: topology.kubernetes.io/zone
+      whenUnsatisfiable: ScheduleAnyway
+      labelSelector:
+        matchLabels:
+          app: grafana
+  nodeSelector:
+    eks.amazonaws.com/nodegroup: observability-prod
+  tolerations:
+    - key: dedicated
+      operator: Equal
+      value: observability
+      effect: NoSchedule
+
+kube-prometheus-stack:
+  prometheus:
+    prometheusSpec:
+      replicas: 3
+      retention: 30d
+      resources:
+        requests:
+          cpu: 1
+          memory: 2Gi
+        limits:
+          cpu: 4
+          memory: 8Gi
+      storageSpec:
+        volumeClaimTemplate:
+          spec:
+            accessModes: ["ReadWriteOnce"]
+            resources:
+              requests:
+                storage: 500Gi
+      podAntiAffinity: "soft"
+      affinity:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              podAffinityTerm:
+                labelSelector:
+                  matchExpressions:
+                    - key: app
+                      operator: In
+                      values:
+                        - prometheus
+                topologyKey: kubernetes.io/hostname
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: topology.kubernetes.io/zone
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              app: prometheus
+      serviceAccount:
+        annotations:
+          eks.amazonaws.com/role-arn: arn:aws:iam::ACCOUNT_ID:role/observability-prometheus-prod  # Replace ACCOUNT_ID
+      nodeSelector:
+        eks.amazonaws.com/nodegroup: observability-prod
+      tolerations:
+        - key: dedicated
+          operator: Equal
+          value: observability
+          effect: NoSchedule
+  alertmanager:
+    config:
+      route:
+        receiver: "blackhole"
+        group_by: ["job"]
+        group_wait: 30s
+        group_interval: 5m
+        repeat_interval: 3h
+      receivers:
+        - name: "blackhole"
+
+loki:
+  singleBinary:
+    replicas: 3
+    resources:
+      requests:
+        cpu: 1
+        memory: 2Gi
+      limits:
+        cpu: 4
+        memory: 8Gi
+    persistence:
+      enabled: false  # Using S3, no local PV needed
+  loki:
+    storage:
+      type: s3
+      bucketNames:
+        chunks: observability-loki-chunks-prod  # Replace with actual bucket
+        ruler: observability-loki-ruler-prod
+      s3:
+        endpoint: s3.us-east-1.amazonaws.com  # Replace with your region
+        region: us-east-1
+        secretAccessKey: ""  # Use IRSA or External Secrets
+        accessKeyId: ""  # Use IRSA or External Secrets
+  affinity:
+    podAntiAffinity:
+      preferredDuringSchedulingIgnoredDuringExecution:
+        - weight: 100
+          podAffinityTerm:
+            labelSelector:
+              matchExpressions:
+                - key: app
+                  operator: In
+                  values:
+                    - loki
+            topologyKey: kubernetes.io/hostname
+  topologySpreadConstraints:
+    - maxSkew: 1
+      topologyKey: topology.kubernetes.io/zone
+      whenUnsatisfiable: ScheduleAnyway
+      labelSelector:
+        matchLabels:
+          app: loki
+  nodeSelector:
+    eks.amazonaws.com/nodegroup: observability-prod
+  tolerations:
+    - key: dedicated
+      operator: Equal
+      value: observability
+      effect: NoSchedule
+  serviceAccount:
+    annotations:
+      eks.amazonaws.com/role-arn: arn:aws:iam::ACCOUNT_ID:role/observability-loki-prod  # Replace ACCOUNT_ID
+
+tempo:
+  replicas: 3
+  resources:
+    requests:
+      cpu: 1
+      memory: 2Gi
+    limits:
+      cpu: 4
+      memory: 8Gi
+  persistence:
+    enabled: false  # Using S3, no local PV needed
+  tempo:
+    storage:
+      trace:
+        backend: s3
+        s3:
+          bucket: observability-tempo-prod  # Replace with actual bucket
+          endpoint: s3.us-east-1.amazonaws.com
+          region: us-east-1
+          secretAccessKey: ""  # Use IRSA or External Secrets
+          accessKeyId: ""  # Use IRSA or External Secrets
+  affinity:
+    podAntiAffinity:
+      preferredDuringSchedulingIgnoredDuringExecution:
+        - weight: 100
+          podAffinityTerm:
+            labelSelector:
+              matchExpressions:
+                - key: app
+                  operator: In
+                  values:
+                    - tempo
+            topologyKey: kubernetes.io/hostname
+  topologySpreadConstraints:
+    - maxSkew: 1
+      topologyKey: topology.kubernetes.io/zone
+      whenUnsatisfiable: ScheduleAnyway
+      labelSelector:
+        matchLabels:
+          app: tempo
+  nodeSelector:
+    eks.amazonaws.com/nodegroup: observability-prod
+  tolerations:
+    - key: dedicated
+      operator: Equal
+      value: observability
+      effect: NoSchedule
+  serviceAccount:
+    annotations:
+      eks.amazonaws.com/role-arn: arn:aws:iam::ACCOUNT_ID:role/observability-tempo-prod  # Replace ACCOUNT_ID
+

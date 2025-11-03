@@ -1,0 +1,27 @@
+{{- if .Values.provisioning.grafanaDashboards.enabled }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: grafana-dashboards-observability
+  labels:
+    grafana_dashboard: "1"
+    app.kubernetes.io/part-of: observability
+data:
+  overview.json: |
+    {
+      "title": "Observability Overview",
+      "schemaVersion": 36,
+      "panels": [
+        {
+          "type": "timeseries",
+          "title": "HTTP Requests - Rate",
+          "targets": [
+            { "expr": "sum(rate(http_requests_total[5m]))", "legendFormat": "all" }
+          ],
+          "gridPos": { "h": 8, "w": 24, "x": 0, "y": 0 }
+        }
+      ],
+      "time": { "from": "now-6h", "to": "now" }
+    }
+{{- end }}
+

@@ -1,0 +1,24 @@
+{{- if .Values.provisioning.prometheusRules.enabled }}
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: observability-general-rules
+  labels:
+    release: {{ .Release.Name }}
+    app.kubernetes.io/part-of: observability
+spec:
+  groups:
+    - name: service-latency
+      rules:
+        - record: job:http_request_duration_seconds:rate5m
+          expr: histogram_quantile(0.95, sum(rate(http_request_duration_seconds_bucket[5m])) by (le, job))
+        - alert: HighErrorRate
+          expr: sum(rate(http_requests_total{code=~"5.."}[5m])) by (job) / sum(rate(http_requests_total[5m])) by (job) > 0.05
+          for: 10m
+          labels:
+            severity: warning
+          annotations:
+            summary: "High 5xx error rate for {{`{{ $labels.job }}`}}"
+            runbook_url: "https://example.local/runbooks/high-error-rate"
+{{- end }}
+

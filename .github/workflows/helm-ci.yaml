@@ -1,0 +1,39 @@
+name: Helm Lint and Template
+
+on:
+  pull_request:
+  push:
+    branches: [ main, master ]
+
+jobs:
+  lint-and-template:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        env: [ dev, staging, prod ]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Helm
+        uses: azure/setup-helm@v4
+        with:
+          version: v3.14.4
+
+      - name: Helm dependency update
+        working-directory: helm/umbrella-chart
+        run: |
+          helm dependency update
+
+      - name: Helm lint
+        run: |
+          helm lint helm/umbrella-chart
+
+      - name: Helm template ${{ matrix.env }}
+        run: |
+          helm template observability helm/umbrella-chart \
+            -n observability \
+            -f helm/umbrella-chart/values.yaml \
+            -f helm/umbrella-chart/values-${{ matrix.env }}.yaml
+

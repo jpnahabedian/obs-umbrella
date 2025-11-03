@@ -1,0 +1,68 @@
+# Helm
+helm/**/charts/
+helm/**/*.tgz
+helm/**/Chart.lock
+.helm/
+
+# Kubernetes
+*.kubeconfig
+kubeconfig
+
+# Terraform
+.terraform/
+*.tfstate
+*.tfstate.*
+.terraform.lock.hcl
+terraform.tfvars
+*.tfvars
+
+# Ansible
+*.retry
+.ansible/
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+env/
+venv/
+ENV/
+.venv
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+
+# Logs
+*.log
+logs/
+
+# Environment files
+.env
+.env.local
+
+# Temporary files
+*.tmp
+*.temp
+.cache/
+
+# Secrets (never commit secrets!)
+secrets/
+*.secret
+*.key
+*.pem
+
+# Build artifacts
+build/
+dist/
+
+# OS
+Thumbs.db
+.DS_Store
+

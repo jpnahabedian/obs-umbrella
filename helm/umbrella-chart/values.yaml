@@ -1,0 +1,215 @@
+# Global/base values shared across subcharts
+global:
+  namespace: observability
+  labels:
+    app.kubernetes.io/part-of: observability
+
+# Minimal defaults; env overlays will adjust
+kube-prometheus-stack:
+  fullnameOverride: prometheus
+  grafana:
+    enabled: false  # Use standalone Grafana subchart for clearer control
+  prometheus:
+    prometheusSpec:
+      replicas: 1
+      retention: 15d
+      resources:
+        requests:
+          cpu: 200m
+          memory: 512Mi
+        limits:
+          cpu: 1
+          memory: 2Gi
+      # IRSA annotation placeholder; set via env overlays
+      serviceAccount:
+        annotations: {}
+      # Persistent volume for Prometheus data
+      storageSpec:
+        volumeClaimTemplate:
+          spec:
+            accessModes: ["ReadWriteOnce"]
+            resources:
+              requests:
+                storage: 50Gi
+      # podAntiAffinity for HA (disabled by default, enabled in staging/prod)
+      podAntiAffinity: "soft"
+      # topologySpreadConstraints for zone/node distribution
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: topology.kubernetes.io/zone
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              app: prometheus
+      # Node placement (override in env overlays)
+      nodeSelector: {}
+      tolerations: []
+  alertmanager:
+    enabled: true
+    config:
+      route:
+        receiver: "blackhole"
+        group_by: ["job"]
+        group_wait: 30s
+        group_interval: 5m
+        repeat_interval: 3h
+      receivers:
+        - name: "blackhole"
+
+grafana:
+  replicas: 1
+  admin:
+    existingSecret: ""  # To be managed by External Secrets later
+  service:
+    type: ClusterIP
+  sidecar:
+    dashboards:
+      enabled: true
+      label: grafana_dashboard
+  resources:
+    requests:
+      cpu: 100m
+      memory: 128Mi
+    limits:
+      cpu: 500m
+      memory: 256Mi
+  # podAntiAffinity for HA (disabled by default, enabled in staging/prod)
+  affinity:
+    podAntiAffinity:
+      preferredDuringSchedulingIgnoredDuringExecution: []
+  # topologySpreadConstraints for zone/node distribution
+  topologySpreadConstraints:
+    - maxSkew: 1
+      topologyKey: topology.kubernetes.io/zone
+      whenUnsatisfiable: ScheduleAnyway
+      labelSelector:
+        matchLabels:
+          app: grafana
+  # Node placement (override in env overlays)
+  nodeSelector: {}
+  tolerations: []
+  datasources:
+    datasources.yaml:
+      apiVersion: 1
+      datasources:
+        - name: Prometheus
+          type: prometheus
+          access: proxy
+          url: http://prometheus-kube-prometheus-prometheus:9090
+        - name: Loki
+          type: loki
+          access: proxy
+          url: http://loki:3100
+        - name: Tempo
+          type: tempo
+          access: proxy
+          url: http://tempo:3100
+
+loki:
+  fullnameOverride: loki
+  loki:
+    commonConfig:
+      replication_factor: 1
+    storage:
+      type: filesystem  # Overridden to S3 in env overlays
+  singleBinary:
+    replicas: 1
+    resources:
+      requests:
+        cpu: 200m
+        memory: 512Mi
+      limits:
+        cpu: 1
+        memory: 2Gi
+    # Persistent volume for Loki data (when using filesystem storage)
+    persistence:
+      enabled: true
+      size: 50Gi
+      storageClassName: ""
+  serviceAccount:
+    annotations: {}  # IRSA annotation placeholder; set via env overlays
+  # podAntiAffinity for HA (disabled by default, enabled in staging/prod)
+  affinity:
+    podAntiAffinity:
+      preferredDuringSchedulingIgnoredDuringExecution: []
+  # topologySpreadConstraints for zone/node distribution
+  topologySpreadConstraints:
+    - maxSkew: 1
+      topologyKey: topology.kubernetes.io/zone
+      whenUnsatisfiable: ScheduleAnyway
+      labelSelector:
+        matchLabels:
+          app: loki
+  # Node placement (override in env overlays)
+  nodeSelector: {}
+  tolerations: []
+
+tempo:
+  fullnameOverride: tempo
+  tempo:
+    storage:
+      trace:
+        backend: local  # Overridden to S3 in env overlays
+  replicas: 1
+  resources:
+    requests:
+      cpu: 200m
+      memory: 512Mi
+    limits:
+      cpu: 1
+      memory: 2Gi
+  # Persistent volume for Tempo data (when using local storage)
+  persistence:
+    enabled: true
+    size: 50Gi
+    storageClassName: ""
+  serviceAccount:
+    annotations: {}  # IRSA annotation placeholder; set via env overlays
+  # podAntiAffinity for HA (disabled by default, enabled in staging/prod)
+  affinity:
+    podAntiAffinity:
+      preferredDuringSchedulingIgnoredDuringExecution: []
+  # topologySpreadConstraints for zone/node distribution
+  topologySpreadConstraints:
+    - maxSkew: 1
+      topologyKey: topology.kubernetes.io/zone
+      whenUnsatisfiable: ScheduleAnyway
+      labelSelector:
+        matchLabels:
+          app: tempo
+  # Node placement (override in env overlays)
+  nodeSelector: {}
+  tolerations: []
+
+# Alertmanager is managed by kube-prometheus-stack; remove standalone subchart
+
+# Provisioning toggles for umbrella-managed templates
+provisioning:
+  grafanaDashboards:
+    enabled: true
+  prometheusRules:
+    enabled: true
+  # Alertmanager config is managed via kube-prometheus-stack.alertmanager.config
+
+# External Secrets placeholders (disabled by default)
+externalSecrets:
+  enabled: false
+  grafanaAdmin:
+    secretStoreRef: ""
+    targetSecretName: grafana-admin
+    data:
+      - secretKey: admin-user
+        remoteRef: { key: "grafana/admin/user" }
+      - secretKey: admin-password
+        remoteRef: { key: "grafana/admin/password" }
+  objectStorage:
+    secretStoreRef: ""
+    targetSecretName: observability-object-storage
+    data:
+      - secretKey: aws_access_key_id
+        remoteRef: { key: "observability/s3/access_key_id" }
+      - secretKey: aws_secret_access_key
+        remoteRef: { key: "observability/s3/secret_access_key" }
+      - secretKey: bucket
+        remoteRef: { key: "observability/s3/bucket" }
+

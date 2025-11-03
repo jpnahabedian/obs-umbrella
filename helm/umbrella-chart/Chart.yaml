@@ -1,0 +1,21 @@
+apiVersion: v2
+name: observability-umbrella
+description: Umbrella chart for Prometheus, Grafana, Loki, Tempo, and Alertmanager
+type: application
+version: 0.1.0
+appVersion: "0.1.0"
+dependencies:
+  # Pinned dependencies; repositories can be switched to OCI later
+  - name: kube-prometheus-stack
+    version: 62.3.0
+    repository: https://prometheus-community.github.io/helm-charts
+  - name: grafana
+    version: 8.6.2
+    repository: https://grafana.github.io/helm-charts
+  - name: loki
+    version: 6.6.3
+    repository: https://grafana.github.io/helm-charts
+  - name: tempo
+    version: 1.9.1
+    repository: https://grafana.github.io/helm-charts
+

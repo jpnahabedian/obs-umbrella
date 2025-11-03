@@ -1,0 +1,26 @@
+# Development environment overlay
+grafana:
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      cpu: 500m
+      memory: 512Mi
+
+kube-prometheus-stack:
+  prometheus:
+    prometheusSpec:
+      retention: 7d
+
+loki:
+  loki:
+    storage:
+      type: filesystem
+
+tempo:
+  tempo:
+    storage:
+      trace:
+        backend: local
+
